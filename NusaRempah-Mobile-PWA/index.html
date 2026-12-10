@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NusaRempah Mobile</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1F3D36">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="NusaRempah">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+:root{--bg:#f6f1e7;--c:#fff;--t:#1d2b27;--m:#6b7a75;--g:#1F3D36;--a:#C8742B;--b:#d9d2c3;--ok:#2e7d4f;--no:#b3392f}
+@media(prefers-color-scheme:dark){:root{--bg:#10201c;--c:#1a2e29;--t:#eef3f1;--m:#9bb0aa;--b:#2c423c}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:18px}.pill{font-size:12px;padding:4px 10px;border-radius:99px;background:#ffffff26}
+main{padding:14px 14px calc(92px + env(safe-area-inset-bottom))}
+.card{background:var(--c);border:1px solid var(--b);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{margin:0}
+.k{font-size:12px;color:var(--m)}.v{font-size:20px;font-weight:700}
+label{display:block;font-size:13px;color:var(--m);margin:0 0 10px}
+input,select{width:100%;font-size:16px;padding:12px;margin-top:4px;border:1px solid var(--b);border-radius:10px;background:var(--c);color:var(--t)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{width:100%;min-height:48px;font-size:17px;font-weight:600;border:0;border-radius:12px;background:var(--a);color:#fff;margin:4px 0 10px}
+.btn.s{background:var(--g)}.btn.r{background:none;color:var(--no);border:1px solid var(--no)}.mini{width:auto;min-height:40px;padding:0 14px;font-size:14px;margin:6px 8px 0 0}
+.b{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--b)}
+.A,.B,.C,.ok{background:#cfe8d8;color:#14532d}.Ditolak,.no{background:#f3cfca;color:#7a1f17}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--c);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--m);padding:10px 0 8px;font-size:11px}nav button i{display:block;font-style:normal;font-size:22px}nav .on{color:var(--a);font-weight:700}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));background:#111;color:#fff;padding:12px 14px;border-radius:12px;display:none;z-index:9}
+h3{margin:14px 0 8px}table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;border-bottom:1px solid var(--b);font-size:14px;text-align:right}td:first-child,th:first-child{text-align:left}
+</style></head><body>
+<header><b>NusaRempah</b><span class="pill" id="pill"></span></header>
+<main id="v"></main><div id="toast"></div>
+<nav id="nav"></nav>
+<script>
+const K=[['Cengkeh',110000],['Pala',85000],['Fuli',160000],['Kayu manis',45000]];
+const R=[['A',12,2,1],['B',14,4,.9],['C',16,6,.75]]; // grade, maks air %, maks kotoran %, faktor harga (aturan contoh, sesuaikan SOP)
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=v=>parseFloat(String(v).replace(',','.')),rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
+const grade=(a,c)=>{for(const r of R)if(a<=r[1]&&c<=r[2])return{g:r[0],f:r[3]};return{g:'Ditolak',f:0}};
+const fd=t=>new Date(t).toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+let db,D=[],tab='home',ready=false;
+const open=()=>new Promise((ok,no)=>{const q=indexedDB.open('nusarempah',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{keyPath:'id'});q.onsuccess=()=>{db=q.result;ok()};q.onerror=()=>no(q.error)});
+const st=m=>db.transaction('r',m).objectStore('r'),rq=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const put=o=>{o.u=Date.now();o.s=0;return rq(st('readwrite').put(o))};
+const load=async()=>{D=await rq(st('readonly').getAll());draw()},of=t=>D.filter(x=>x.t===t&&!x.x).sort((a,b)=>b.u-a.u);
+const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const toast=m=>{const e=$('#toast');e.textContent=m;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',3500)};
+const stok=k=>{const m=of('p').filter(p=>p.k===k&&p.g!=='Ditolak').reduce((s,p)=>s+p.kg,0),o=of('k').filter(p=>p.k===k).reduce((s,p)=>s+p.kg,0);return{m,o,s:m-o}};
+const V={
+home(){const P=of('p'),n=new Date().getMonth(),M=P.filter(p=>new Date(p.d).getMonth()===n),kg=M.reduce((s,p)=>s+p.kg,0),tol=M.filter(p=>p.g==='Ditolak').reduce((s,p)=>s+p.kg,0),pend=D.filter(x=>!x.s).length,paid=P.filter(p=>p.b);
+const dy=paid.length?(paid.reduce((s,p)=>s+(p.b-p.d)/864e5,0)/paid.length).toFixed(1)+' hari':'-';
+return`<div class="grid"><div class="card"><div class="k">Pembelian bulan ini</div><div class="v">${kg.toLocaleString('id-ID')} kg</div></div><div class="card"><div class="k">Nilai</div><div class="v">${rp(M.reduce((s,p)=>s+p.tot,0))}</div></div>
+<div class="card"><div class="k">Mutu ditolak</div><div class="v">${kg?(tol/kg*100).toFixed(1):0}%</div></div><div class="card"><div class="k">Rata-rata waktu bayar</div><div class="v">${dy}</div></div></div>
+<h3>Sinkronisasi</h3><div class="card"><b>${pend}</b> data menunggu sinkron<div class="k">${localStorage.ep?'Server: '+esc(localStorage.ep):'Mode demo: belum ada server, data ditandai tersinkron saja'}</div><button class="btn s" data-a="sync" style="margin-top:10px">Sinkronkan sekarang</button></div>
+<h3>Pengaturan</h3><div class="card"><label>Alamat server sinkronisasi (opsional)<input id="ep" value="${esc(localStorage.ep||'')}" placeholder="https://..."></label><button class="btn s" data-a="exp">Ekspor cadangan (JSON)</button><div class="k">Aplikasi ${ready?'siap dipakai offline':'belum siap offline, buka sekali saat online'}. Ekspor cadangan secara berkala.</div></div>`},
+catat(){const F=of('f');if(!F.length)return'<div class="card">Tambah petani dulu di tab Petani.</div>';
+return`<form data-f="p"><label>Petani<select name="fid">${F.map(f=>`<option value="${f.id}">${esc(f.n)} (${esc(f.d)})</option>`).join('')}</select></label><label>Komoditas<select name="k">${K.map(k=>`<option>${k[0]}</option>`).join('')}</select></label><label>Berat (kg)<input name="kg" inputmode="decimal" required></label>
+<div class="row"><label>Kadar air (%)<input name="a" inputmode="decimal" required></label><label>Kotoran (%)<input name="c" inputmode="decimal" required></label></div><div class="card" id="pv">Isi data untuk melihat grade dan harga</div><button class="btn">Simpan pembelian</button></form>`},
+riwayat(){const P=of('p');return P.length?P.map(p=>`<div class="card"><b>${esc(p.fn)}</b> <span class="k">${fd(p.d)}</span><div>${esc(p.k)} ${p.kg} kg <span class="b ${p.g}">${p.g}</span></div><div>${rp(p.tot)} <span class="b ${p.b?'ok':'no'}">${p.b?'Dibayar '+fd(p.b):'Belum dibayar'}</span> <span class="k">${p.s?'tersinkron':'menunggu sinkron'}</span></div>
+<button class="btn s mini" data-a="pay" data-id="${p.id}">${p.b?'Batalkan bayar':'Tandai dibayar'}</button><button class="btn r mini" data-a="del" data-id="${p.id}">Hapus</button></div>`).join(''):'<div class="card">Belum ada pembelian.</div>'},
+petani(){return`<form data-f="f"><label>Nama petani<input name="n" required></label><label>Desa / kecamatan<input name="d" required></label><div class="row"><label>Luas lahan (ha)<input name="ha" inputmode="decimal"></label><label>No. HP<input name="hp" inputmode="tel"></label></div><button class="btn">Tambah petani</button></form><h3>Daftar petani (${of('f').length})</h3>${of('f').map(f=>`<div class="card"><b>${esc(f.n)}</b><div class="k">${esc(f.d)} ${f.ha?'· '+f.ha+' ha':''} · ID ${f.id.slice(-5)}</div></div>`).join('')}`},
+stok(){return`<div class="card"><table><tr><th>Komoditas</th><th>Masuk</th><th>Keluar</th><th>Saldo</th></tr>${K.map(k=>{const s=stok(k[0]);return`<tr><td>${k[0]}</td><td>${s.m}</td><td>${s.o}</td><td><b>${s.s}</b></td></tr>`}).join('')}</table><div class="k">Dalam kg. Masuk tidak termasuk mutu ditolak.</div></div>
+<h3>Catat pengiriman</h3><form data-f="k"><label>Komoditas<select name="k">${K.map(k=>`<option>${k[0]}</option>`).join('')}</select></label><label>Berat (kg)<input name="kg" inputmode="decimal" required></label><label>Tujuan / kapal<input name="tj" required></label><button class="btn">Simpan pengiriman</button></form>`}};
+const TABS=[['home','🏠','Beranda'],['catat','➕','Catat'],['riwayat','🧾','Riwayat'],['petani','👤','Petani'],['stok','📦','Stok']];
+function draw(){const fk=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('form');if(fk&&tab!=='home')return;$('#v').innerHTML=V[tab]();$('#nav').innerHTML=TABS.map(t=>`<button data-a="tab" data-id="${t[0]}" class="${t[0]===tab?'on':''}"><i>${t[1]}</i>${t[2]}</button>`).join('');pill()}
+const pill=()=>{const e=$('#pill');e.textContent=(navigator.onLine?'Online':'Offline')+(ready?' · siap offline':'')};
+async function sync(){const p=D.filter(x=>!x.s);if(!p.length)return toast('Semua data sudah tersinkron');if(!navigator.onLine)return toast('Offline: '+p.length+' data menunggu, aman di perangkat');
+try{const ep=localStorage.ep;if(ep){const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({records:p})});if(!r.ok)throw 0}
+for(const x of p){const c=await rq(st('readonly').get(x.id));if(c&&c.u===x.u){c.s=1;await rq(st('readwrite').put(c))}}toast(localStorage.ep?'Tersinkron: '+p.length+' data':'Mode demo: '+p.length+' data ditandai tersinkron')}catch(e){toast('Sinkronisasi gagal, data tetap aman di perangkat')}await load()}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=b.dataset.id;
+if(a==='tab'){tab=i;draw();scrollTo(0,0)}else if(a==='sync')sync();
+else if(a==='pay'){const p=D.find(x=>x.id===i);p.b=p.b?null:Date.now();await put(p);load()}
+else if(a==='del'&&confirm('Hapus pembelian ini?')){const p=D.find(x=>x.id===i);p.x=1;await put(p);load()}
+else if(a==='exp'){const f=new File([JSON.stringify(D,null,1)],'nusarempah-cadangan.json',{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click()}}});
+document.addEventListener('input',e=>{if(e.target.id==='ep')localStorage.ep=e.target.value.trim();const f=e.target.closest('form[data-f=p]');if(!f)return;const k=K.find(x=>x[0]===f.k.value),kg=num(f.kg.value),a=num(f.a.value),c=num(f.c.value);
+$('#pv').innerHTML=kg>0&&a>=0&&c>=0?(g=>`Grade <span class="b ${g.g}">${g.g}</span> · ${rp(k[1]*g.f)}/kg · <b>${rp(Math.round(k[1]*g.f)*kg)}</b>`)(grade(a,c)):'Isi data untuk melihat grade dan harga'});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,t=f.dataset.f,v=Object.fromEntries(new FormData(f));
+if(t==='f'){await put({id:id(),t:'f',n:v.n.trim(),d:v.d.trim(),ha:v.ha,hp:v.hp});toast('Petani tersimpan di perangkat')}
+if(t==='p'){const kg=num(v.kg),a=num(v.a),c=num(v.c);if(!(kg>0)||!(a>=0&&a<=100)||!(c>=0&&c<=100))return toast('Cek berat, kadar air, dan kotoran');const k=K.find(x=>x[0]===v.k),g=grade(a,c),h=Math.round(k[1]*g.f),fm=D.find(x=>x.id===v.fid);
+await put({id:id(),t:'p',fid:v.fid,fn:fm.n,k:v.k,kg,a,c,g:g.g,h,tot:Math.round(h*kg),d:Date.now(),b:null});toast('Tersimpan di perangkat'+(navigator.onLine?'':' (offline)'));tab='riwayat'}
+if(t==='k'){const kg=num(v.kg);if(!(kg>0))return toast('Berat tidak valid');if(kg>stok(v.k).s)return toast('Melebihi saldo stok sistem');await put({id:id(),t:'k',k:v.k,kg,tj:v.tj,d:Date.now()});toast('Pengiriman tersimpan')}
+f.reset();document.activeElement.blur();await load();if(navigator.onLine)sync()});
+addEventListener('online',()=>{pill();sync()});addEventListener('offline',pill);
+open().then(load).then(()=>{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{ready=true;pill();if(tab==='home')draw()});
+</script></body></html>
